@@ -11,6 +11,7 @@ runs/
 
 # AI assistant files (not pushed)
 CLAUDE.md
+docs/DESIGN.md
 AGENTS.md
 .claude/
 .mcp.json
