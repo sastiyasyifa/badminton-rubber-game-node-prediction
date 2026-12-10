@@ -1,17 +1,42 @@
 [project]
 name = "badminton-rubber-game-node-prediction"
 version = "0.1.0"
-description = "Add your description here"
+description = "Rubber game prediction in BWF singles with a temporal heterogeneous GNN on a knowledge graph"
 readme = "README.md"
 authors = [
     { name = "Akmaley Zal", email = "akmaleyzal@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
-
-[project.scripts]
-badminton-rubber-game-node-prediction = "badminton_rubber_game_node_prediction:main"
+dependencies = [
+    "altair>=6.4.0",
+    "marimo>=0.26.1",
+    "matplotlib>=3.11.2",
+    "neo4j>=6.4.1",
+    "polars>=2.2.0",
+    "pyarrow>=26.0.1",
+    "pyg-lib==0.10.0+pt215cpu",
+    "scikit-learn>=1.10.0",
+    "torch==2.15.0",
+    "torch-geometric==2.8.1",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv]
+find-links = ["https://data.pyg.org/whl/torch-2.15.0+cpu.html"]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+

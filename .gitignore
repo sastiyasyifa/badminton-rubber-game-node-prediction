@@ -5,3 +5,17 @@ dist/
 wheels/
 
 .venv
+# data artefacts
+data/processed/
+runs/
+
+# AI assistant files (not pushed)
+CLAUDE.md
+AGENTS.md
+.claude/
+.mcp.json
+
+# marimo
+__marimo__/
+.pytest_cache/
+

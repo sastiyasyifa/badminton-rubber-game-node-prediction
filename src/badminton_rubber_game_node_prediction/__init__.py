@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from badminton-rubber-game-node-prediction!")
+"""Rubber game node prediction on a BWF singles knowledge graph."""
