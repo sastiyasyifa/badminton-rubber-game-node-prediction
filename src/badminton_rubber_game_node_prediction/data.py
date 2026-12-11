@@ -24,12 +24,32 @@ def parse_round(label):
     return stage, 0, 5.5 if label == "3/4" else float(stage)
 
 
+def parse_score(score, winner_side):
+    games = [tuple(int(x) for x in g.split("-")) for g in score.split(",")]
+
+    def consistent(gs):
+        won1 = sum(a > b for a, b in gs)
+        return won1 == 2 if winner_side == 1 else len(gs) - won1 == 2
+
+    if not consistent(games):
+        games = [(b, a) for a, b in games]
+    assert consistent(games), f"score {score!r} does not match winner_side {winner_side}"
+    return games
+
+
 def load(path):
     df = pd.read_csv(path, encoding="utf-8-sig", dtype={"match_code": str})
     for i in ("1", "2"):
         df[f"p{i}"] = df[f"player{i}"].str.strip().str.lower()
     df = df[df["p1"] != df["p2"]]
     df = df.drop_duplicates(["tournament_id", "event", "round", "p1", "p2"]).copy()
+    pair = pd.DataFrame(np.sort(df[["p1", "p2"]].to_numpy(), axis=1), index=df.index, columns=["a", "b"])
+    df = df[~df[["tournament_id", "event", "match_time"]].join(pair).duplicated()].copy()
+    games = [parse_score(s, w) for s, w in zip(df["score"], df["winner_side"])]
+    df["pts1"] = [sum(a for a, _ in g) for g in games]
+    df["pts2"] = [sum(b for _, b in g) for g in games]
+    df["margin_mean"] = [float(np.mean([abs(a - b) for a, b in g])) for g in games]
+    df["close_games"] = [sum(abs(a - b) <= 3 for a, b in g) for g in games]
     for c in ("country1", "country2", "country_host"):
         df[c] = df[c].fillna("UNK").str.strip().str.upper()
 

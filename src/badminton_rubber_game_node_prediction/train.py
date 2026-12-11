@@ -16,6 +16,7 @@ from .data import SPLITS
 from .graph import PLAYED, make_loader
 from .model import RubberGNN
 
+SEED = 10
 GRID = {"k": [2, 3], "d": [32, 64], "lr": [1e-3, 5e-3], "dropout": [0.1, 0.3]}
 
 
@@ -36,7 +37,7 @@ def predict(model: RubberGNN, g: HeteroData, split: str, k: int) -> tuple[np.nda
 
 def train_one(graphs: dict[str, HeteroData], k: int, d: int, lr: float, dropout: float,
               message_passing: bool = True, epochs: int = 200, patience: int = 20,
-              batch_size: int = 256, seed: int = 0, log=print) -> dict:
+              batch_size: int = 256, seed: int = SEED, log=print) -> dict:
     torch.manual_seed(seed)
     model = build_model(graphs["train"], k, d, dropout, message_passing)
     opt = torch.optim.Adam(model.parameters(), lr=lr)

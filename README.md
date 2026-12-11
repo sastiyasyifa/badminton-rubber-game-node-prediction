@@ -12,10 +12,10 @@ Bagaimana metode Graph Neural Network (GNN) memanfaatkan Knowledge Graph riwayat
 ## Desain singkat
 | Bagian | Pilihan |
 |---|---|
-| Data | `data/badminton-match.csv`: 21.239 baris 2015–2025, setelah pembersihan (self-loop, duplikat) 21.086 laga dari 315 turnamen. `fix_time` menjaga urutan antarbabak untuk laga yang hanya bertanggal |
+| Data | `data/badminton-match.csv`: 20.923 baris 2015–2025, setelah pembersihan (self-loop, duplikat, termasuk laga Olimpiade 2021 yang tercatat ganda dengan dua label babak) 20.895 laga dari 313 turnamen. Skor per gim di-parse dan diselaraskan ke sisi player1 (`parse_score`). `fix_time` menjaga urutan antarbabak untuk laga yang hanya bertanggal |
 | Label | `y = 1` jika `jumlah_set = 3`, `y = 0` jika 2 |
 | Ontologi | 5 tipe simpul (Player, Match, Tournament, Tier, Country), 5 relasi (PLAYED, PART_OF, HAS_TIER, HOSTED_IN, REPRESENTS), dan reverse masing-masing, jadi 10 tipe edge |
-| Label sebagai fitur | Hasil laga (`is_rubber`, durasi, menang) menjadi fitur input **ber-mask** (*masked label prediction*, Shi dkk. 2021). Hasil laga hanya terlihat jika laga itu milik split yang diizinkan dan terjadi **sebelum** laga yang diprediksi. Simpul yang diprediksi selalu di-mask |
+| Label sebagai fitur | Hasil laga (`is_rubber`, durasi, menang, selisih poin, gim ketat, proporsi poin) menjadi fitur input **ber-mask** (*masked label prediction*, Shi dkk. 2021). Hasil laga hanya terlihat jika laga itu milik split yang diizinkan dan terjadi **sebelum** laga yang diprediksi. Simpul yang diprediksi selalu di-mask |
 | Split | **Kronologis 70:15:15** per turnamen |
 | Visibilitas hasil | Latih dan validasi: hasil train. Uji: hasil train + val |
 | Setting | **Induktif temporal:** graf dibangun per fase, sehingga simpul val/test tidak ada saat latih. Tetangga diambil dengan `NeighborLoader` temporal, ketat `< t` |
@@ -29,7 +29,7 @@ Bagaimana metode Graph Neural Network (GNN) memanfaatkan Knowledge Graph riwayat
 data/badminton-match.csv     dataset final
 src/badminton_rubber_game_node_prediction/
   data.py        pembersihan, babak → tahap, fix_time, split kronologis
-  features.py    fitur pra-laga as-of (Elo, H2H, istirahat, tren 10 laga) + blok hasil ber-mask
+  features.py    fitur pra-laga as-of (Elo, H2H, istirahat, tren 10 laga, keketatan dari skor) + blok hasil ber-mask
   graph.py       HeteroData per fase (sumber CSV atau Neo4j), loader temporal
   neo4j_io.py    impor KG ke Neo4j dan baca balik satu fase
   model.py       GNN A3 dan ablasi A1
@@ -65,7 +65,7 @@ Tuning penuh bisa dijalankan tanpa notebook: `uv run python -m badminton_rubber_
 - Hasil laga val/test tidak terlihat di fase yang melarangnya.
 - Setiap tetangga yang disampel lebih awal daripada laga yang diprediksi, dan blok hasil laga yang diprediksi di-mask.
 - **Bukti induktif:** logit laga train identik, baik dihitung dari `G_train` maupun dari graf penuh.
-- Fitur pra-laga laga val tidak berubah saat semua hasil val/test dibalik (Elo, rate, tren 10 laga, H2H hanya memakai hasil yang terlihat).
+- Fitur pra-laga laga val tidak berubah saat semua hasil val/test dibalik (Elo, rate, tren 10 laga, H2H, dan fitur skor hanya memakai hasil yang terlihat).
 - Readout simetris: `p(u, v) = p(v, u)`.
 - Sumber Neo4j identik dengan HeteroData (hanya jalan dengan `NEO4J_TEST=1`, karena database dikosongkan).
 
