@@ -1,0 +1,128 @@
+const API = "https://extranet-lv.bwfbadminton.com/api";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+window.__bwf = window.__bwf || { tournaments: null, rows: {}, done: new Set() };
+
+async function getJSON(url, tries = 3) {
+  for (let t = 1; t <= tries; t++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await r.json();
+      if (r.status === 404) return null;
+    } catch (e) {}
+    await sleep(1500 * t);
+  }
+  return null;
+}
+
+async function loadTournaments(y0, y1) {
+  const all = new Map();
+  for (let y = y0; y <= y1; y++) {
+    for (const [s, e] of [["01-01","06-30"], ["07-01","12-31"]]) {
+      let page = 1, last = 1;
+      do {
+        const j = await getJSON(`${API}/vue-tournaments-search?startDate=${y}-${s}&endDate=${y}-${e}&page=${page}&perPage=100&drawCount=5&activeTab=6`);
+        if (!j) break;
+        last = j.results.last_page || 1;
+        j.results.data.forEach(d => all.set(d.id, d));
+        page++; await sleep(300);
+      } while (page <= last);
+    }
+    console.log("daftar turnamen", y, "->", all.size);
+  }
+  return [...all.values()];
+}
+
+function setScore(sets) {
+  if (!Array.isArray(sets)) return "";
+  return sets.map(s => {
+    if (s && typeof s === "object") {
+      const n = Object.values(s).filter(v => typeof v === "number" || /^\d+$/.test(v));
+      return n.length >= 2 ? `${n[0]}-${n[1]}` : "";
+    }
+    return "";
+  }).filter(Boolean).join(", ");
+}
+
+function names(team) { return (team?.players || []).map(p => p.nameDisplay).join(" / "); }
+function ctry(team) { return team?.countryCode || (team?.players || []).map(p => p.countryCode).join("/"); }
+
+function toRow(t, ev, m) {
+  const scoreKeys = Object.keys(m).filter(k => /score/i.test(k) && !/status/i.test(k));
+  const scoreRaw = scoreKeys.map(k => JSON.stringify(m[k])).join(" | ");
+  const setsField = m.score ?? m.scores ?? m.sets ?? null;
+  const w = Number(m.winner);
+  return {
+    year: new Date(t.start_date.replace(" ", "T")).getFullYear(),
+    tournament_id: t.id, tournament: t.name, category: t.category, country_host: t.country,
+    event: ev, round: m.roundName, match_code: m.code, match_time: m.matchTime,
+    player1: names(m.team1), country1: ctry(m.team1), seed1: m.team1seed || "",
+    player2: names(m.team2), country2: ctry(m.team2), seed2: m.team2seed || "",
+    score: setScore(setsField), score_raw: scoreRaw,
+    winner_side: m.winner, winner: w === 1 ? names(m.team1) : w === 2 ? names(m.team2) : "",
+    match_status: m.matchStatus, score_status: m.scoreStatusValue, duration_min: m.duration ?? ""
+  };
+}
+
+function toCSV(rows) {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  return "\ufeff" + cols.join(",") + "\n" + rows.map(r => cols.map(c => esc(r[c])).join(",")).join("\n");
+}
+
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = name; a.click();
+}
+
+async function scrapeTournament(t) {
+  let draws = null;
+  const dl = await getJSON(`${API}/vue-tournament-draws?tmtTab=draw&tmtId=${t.id}`);
+  if (dl && Array.isArray(dl.results)) {
+    draws = dl.results.filter(d => ["MS", "WS"].includes(d.text)).map(d => ({ id: d.value, ev: d.text }));
+  }
+  if (!draws || !draws.length) draws = [{ id: 1, ev: "MS" }, { id: 2, ev: "WS" }];   // cadangan
+
+  const out = [];
+  for (const d of draws) {
+    const j = await getJSON(`${API}/vue-tournament-draw-data?tmtTab=draw&tmtId=${t.id}&drawId=${d.id}`);
+    await sleep(350);
+    if (!j || !j.results) continue;
+    for (const v of Object.values(j.results)) {
+      const m = v && v.match;
+      if (!m || !m.team1 || !m.team2) continue;
+      if (!(m.team1.players || []).length || !(m.team2.players || []).length) continue;   // lewati bye
+      out.push(toRow(t, m.eventName || d.ev, m));
+    }
+  }
+  return out;
+}
+
+async function run(y0 = 2015, y1 = 2025, opt = {}) {
+  const TOP = /World Tour|Super Series|Grand Prix|World Championships|Olympic|Finals|Thomas|Uber|Sudirman/i;
+  const list = await loadTournaments(y0, y1);
+  console.table(Object.entries(list.reduce((a, t) => (a[t.category] = (a[t.category] || 0) + 1, a), {})));
+
+  for (let y = y0; y <= y1; y++) {
+    let ts = list.filter(t => new Date(t.start_date.replace(" ", "T")).getFullYear() === y);
+    if (!opt.allLevels) ts = ts.filter(t => TOP.test(t.category || ""));
+    ts.sort((a, b) => a.start_date.localeCompare(b.start_date));
+    if (opt.limit) ts = ts.slice(0, opt.limit);
+
+    const rows = [];
+    for (const t of ts) {
+      if (!window.__bwf.done.has(t.id)) {
+        window.__bwf.rows[t.id] = await scrapeTournament(t);
+        window.__bwf.done.add(t.id);
+      }
+      rows.push(...window.__bwf.rows[t.id]);
+      console.log(`${y} | ${t.name}: ${window.__bwf.rows[t.id].length} match`);
+    }
+    download(`bwf_ms_ws_${y}.csv`, toCSV(rows));
+    console.log(`=== ${y} selesai: ${ts.length} turnamen, ${rows.length} match ===`);
+  }
+  console.log("SELESAI");
+}
+
+await run(2015, 2025);
