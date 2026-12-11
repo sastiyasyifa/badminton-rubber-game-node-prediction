@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 import torch
 
-from badminton_rubber_game_node_prediction.data import add_split, load
+from badminton_rubber_game_node_prediction.data import add_split, load, parse_score
 from badminton_rubber_game_node_prediction.features import MATCH_PRE, SIDE_PRE, prepare
 from badminton_rubber_game_node_prediction.graph import DATA, PLAYED, load_phase, make_loader
 from badminton_rubber_game_node_prediction.model import RubberGNN, mask_seeds
@@ -36,6 +36,33 @@ def make_model(g, k=3):
                      g["tier"].num_nodes, g["country"].num_nodes, d=16, k=k).eval()
 
 
+def synthetic_score(n_games, winner_side, rng):
+    order = [True, True] if n_games == 2 else [True, False, True]
+    games = []
+    for winner_wins in order:
+        w, l = 21, int(rng.integers(0, 20))
+        a, b = (w, l) if winner_wins == (winner_side == 1) else (l, w)
+        games.append(f"{a}-{b}")
+    return ", ".join(games)
+
+
+def test_parse_score_orientation_and_deuce():
+    assert parse_score("21-18, 18-21, 21-11", 1) == [(21, 18), (18, 21), (21, 11)]
+    assert parse_score("21-14, 21-12", 2) == [(14, 21), (12, 21)]
+    assert parse_score("30-29, 15-21, 22-20", 1) == [(30, 29), (15, 21), (22, 20)]
+    with pytest.raises(AssertionError):
+        parse_score("21-18, 18-21", 1)
+
+
+def test_full_data_scores_and_duplicates():
+    df = load(DATA)
+    games = [parse_score(s, w) for s, w in zip(df["score"], df["winner_side"])]
+    assert (pd.Series([len(g) for g in games], index=df.index) == df["jumlah_set"]).all()
+    pair = np.sort(df[["p1", "p2"]].to_numpy(), axis=1)
+    key = df[["tournament_id", "event", "match_time"]].assign(a=pair[:, 0], b=pair[:, 1])
+    assert not key.duplicated().any()
+
+
 def test_phase_graphs_hold_only_allowed_matches(graphs):
     assert set(graphs["train"]["match"].split.tolist()) == {0}
     assert set(graphs["val"]["match"].split.tolist()) == {0, 1}
@@ -59,6 +86,9 @@ def test_features_ignore_hidden_outcomes(csv, tmp_path):
     raw.loc[flip, "jumlah_set"] = 5 - raw.loc[flip, "jumlah_set"]
     raw.loc[flip, "winner_side"] = 3 - raw.loc[flip, "winner_side"]
     raw.loc[flip, "duration_min"] = 999.0
+    rng = np.random.default_rng(0)
+    raw.loc[flip, "score"] = [synthetic_score(n, w, rng)
+                              for n, w in zip(raw.loc[flip, "jumlah_set"], raw.loc[flip, "winner_side"])]
     path = tmp_path / "flipped.csv"
     raw.to_csv(path, index=False)
 
