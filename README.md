@@ -35,7 +35,6 @@ src/badminton_rubber_game_node_prediction/
   model.py       GNN A3 dan ablasi A1
   train.py       pelatihan, tuning 16 run, temperature scaling, ambang F1
   evaluate.py    B0, metrik, bootstrap CI, ΔAUC berpasangan
-notebook/        Data_Preparation.ipynb (pembuatan dataset dari hasil scraping, Jupyter)
 notebooks/       01_dataset · 02_knowledge_graph · 03_neo4j_ena · 04_training · 05_evaluation (marimo)
 notebooks/jupyter/  salinan .ipynb hasil ekspor dari notebook marimo
 tests/           uji kebocoran dan desain
