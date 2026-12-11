@@ -14,7 +14,7 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    # 05 · Neo4j: impor, spesifikasi graf, dan ENA
+    # 03 · Neo4j: impor, spesifikasi graf, dan ENA
 
     Notebook tim, dikonversi ke marimo. Kredensial dibaca dari `.env` (`NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`). Impor ulang **mengosongkan database** dan hanya jalan lewat tombol; bagian spesifikasi dan ENA membaca isi database yang sudah ada.
     """)

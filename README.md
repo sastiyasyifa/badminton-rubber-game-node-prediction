@@ -36,7 +36,8 @@ src/badminton_rubber_game_node_prediction/
   train.py       pelatihan, tuning 16 run, temperature scaling, ambang F1
   evaluate.py    B0, metrik, bootstrap CI, ΔAUC berpasangan
 notebook/        Data_Preparation.ipynb (pembuatan dataset dari hasil scraping, Jupyter)
-notebooks/       01_dataset · 02_knowledge_graph · 03_training · 04_evaluation · 05_neo4j_ena (marimo)
+notebooks/       01_dataset · 02_knowledge_graph · 03_neo4j_ena · 04_training · 05_evaluation (marimo)
+notebooks/jupyter/  salinan .ipynb hasil ekspor dari notebook marimo
 tests/           uji kebocoran dan desain
 figures/         visualisasi yang dihasilkan notebook
 ```
@@ -47,14 +48,16 @@ Butuh [uv](https://docs.astral.sh/uv/). Torch CPU dan `pyg-lib` diambil dari ind
 ```bash
 uv sync
 uv run pytest
-uv run marimo edit notebooks/01_dataset.py      # lalu 02, 03, 04 berurutan
+uv run marimo edit notebooks/01_dataset.py      # lalu 02, 04, 05 berurutan (03 opsional, butuh Neo4j)
 ```
 
-Notebook 05 (impor Neo4j, spesifikasi graf, ENA) butuh server Neo4j; impor ulang hanya lewat tombol karena mengosongkan database.
+Notebook 03 (impor Neo4j, spesifikasi graf, ENA) butuh server Neo4j; impor ulang hanya lewat tombol karena mengosongkan database.
 
-Untuk mengekspor notebook tanpa membuka editor: `uv run marimo export html notebooks/03_training.py -o 03.html`.
+Untuk mengekspor notebook tanpa membuka editor: `uv run marimo export html notebooks/04_training.py -o 04.html`.
 
-Tuning penuh bisa dijalankan tanpa notebook: `uv run python -m badminton_rubber_game_node_prediction.train`. Hasil tersimpan di `runs/` dan dibaca notebook 03 dan 04.
+Salinan Jupyter: editor marimo otomatis menyimpan snapshot `.ipynb` ke `notebooks/__marimo__/` (diatur lewat `[tool.marimo.runtime]` di `pyproject.toml`). Untuk memperbarui salinan di `notebooks/jupyter/`: `uv run marimo export ipynb notebooks/04_training.py -o notebooks/jupyter/04_training.ipynb --sort top-down -f` (tambah `--include-outputs` bila ingin beserta output).
+
+Tuning penuh bisa dijalankan tanpa notebook: `uv run python -m badminton_rubber_game_node_prediction.train`. Hasil tersimpan di `runs/` dan dibaca notebook 04 dan 05.
 
 **Dua sumber graf** (notebook 02): `heterodata` (utama) menghitung fitur dari CSV langsung di Python; `neo4j` mengimpor setiap fase ke Neo4j (database dikosongkan dulu) lalu membacanya kembali. Kredensial dari env atau `.env`: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`.
 

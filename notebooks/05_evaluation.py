@@ -26,7 +26,7 @@ def _():
 @app.cell
 def _(mo):
     mo.md(r"""
-    # 04 · Evaluasi pada set test (kronologis, 15% terakhir)
+    # 05 · Evaluasi pada set test (kronologis, 15% terakhir)
 
     > **Pertanyaan penelitian:** Bagaimana metode GNN memanfaatkan Knowledge Graph riwayat pertandingan BWF dalam
     > memodelkan keseimbangan kekuatan serta dinamika relasi antar pemain (head-to-head, lawan bersama, dan keketatan

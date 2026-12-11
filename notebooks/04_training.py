@@ -24,7 +24,7 @@ def _():
 @app.cell
 def _(GRID, mo):
     mo.md(rf"""
-    # 03 · Pelatihan GNN (A3) dan ablasi tanpa message passing (A1)
+    # 04 · Pelatihan GNN (A3) dan ablasi tanpa message passing (A1)
 
     Desain mengikuti *Design Space for GNNs* (You dkk., 2020):
 
@@ -38,7 +38,7 @@ def _(GRID, mo):
     | Tuning | {len(GRID['k']) * len(GRID['d']) * len(GRID['lr']) * len(GRID['dropout'])} run: {GRID} |
 
     - **A1** memakai konfigurasi terbaik A3, tetapi setiap lapis message passing diganti Linear per tipe, sehingga A3 − A1 mengukur kontribusi struktur graf.
-    - Pemilihan konfigurasi hanya berdasarkan val; test baru disentuh di notebook 04.
+    - Pemilihan konfigurasi hanya berdasarkan val; test baru disentuh di notebook 05.
     - Tuning penuh memakan waktu lama di CPU. Hasil disimpan di `runs/` dan dibaca ulang; tekan tombol untuk melatih ulang (atau jalankan `uv run python -m badminton_rubber_game_node_prediction.train`).
     """)
     return

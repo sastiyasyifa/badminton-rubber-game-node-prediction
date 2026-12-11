@@ -40,9 +40,13 @@ torch = { index = "pytorch-cpu" }
 
 [dependency-groups]
 dev = [
+    "nbformat>=5.11.1",
     "pytest>=9.2.0",
 ]
 
 
 [tool.pytest.ini_options]
 filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.marimo.runtime]
+default_auto_download = ["ipynb"]
