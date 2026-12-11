@@ -35,8 +35,8 @@ src/badminton_rubber_game_node_prediction/
   model.py       GNN A3 dan ablasi A1
   train.py       pelatihan, tuning 16 run, temperature scaling, ambang F1
   evaluate.py    B0, metrik, bootstrap CI, ΔAUC berpasangan
-notebook/        knowledge_graph.ipynb (Neo4j + ENA, Jupyter)
-notebooks/       01_dataset · 02_knowledge_graph · 03_training · 04_evaluation (marimo)
+notebook/        Data_Preparation.ipynb (pembuatan dataset dari hasil scraping, Jupyter)
+notebooks/       01_dataset · 02_knowledge_graph · 03_training · 04_evaluation · 05_neo4j_ena (marimo)
 tests/           uji kebocoran dan desain
 figures/         visualisasi yang dihasilkan notebook
 ```
@@ -49,6 +49,8 @@ uv sync
 uv run pytest
 uv run marimo edit notebooks/01_dataset.py      # lalu 02, 03, 04 berurutan
 ```
+
+Notebook 05 (impor Neo4j, spesifikasi graf, ENA) butuh server Neo4j; impor ulang hanya lewat tombol karena mengosongkan database.
 
 Untuk mengekspor notebook tanpa membuka editor: `uv run marimo export html notebooks/03_training.py -o 03.html`.
 

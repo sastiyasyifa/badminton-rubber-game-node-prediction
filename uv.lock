@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 resolution-markers = [
     "sys_platform == 'win32'",
@@ -177,6 +177,7 @@ dependencies = [
     { name = "marimo" },
     { name = "matplotlib" },
     { name = "neo4j" },
+    { name = "networkx" },
     { name = "pandas" },
     { name = "polars" },
     { name = "pyarrow" },
@@ -199,6 +200,7 @@ requires-dist = [
     { name = "marimo", specifier = ">=0.26.1" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "neo4j", specifier = ">=6.4.1" },
+    { name = "networkx", specifier = ">=3.7" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "polars", specifier = ">=2.2.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },
