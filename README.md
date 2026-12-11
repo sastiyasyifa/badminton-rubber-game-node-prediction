@@ -7,13 +7,13 @@ Repo ini memprediksi apakah sebuah laga tunggal BWF (MS/WS) berakhir dalam **tig
 Motivasi *sport science*: laga tiga gim berarti durasi dan beban fisik lebih besar. Prediksinya berguna untuk perencanaan pemulihan, rotasi pemain, dan jadwal lapangan.
 
 ## Pertanyaan penelitian
-- **RQ1:** Seberapa akurat GNN pada graf pengetahuan laga tunggal BWF dalam memprediksi terjadinya rubber game?
-- **RQ2:** Apakah struktur graf (bentuk dan keketatan laga lampau, head-to-head, kekuatan lawan) menambah daya prediksi dibanding Elo dan model tabular? Dijawab dengan membandingkan A3 dengan A1, B1, dan B2.
+Bagaimana metode Graph Neural Network (GNN) memanfaatkan Knowledge Graph riwayat pertandingan BWF dalam memodelkan keseimbangan kekuatan serta dinamika relasi antar pemain (head-to-head, lawan bersama, dan keketatan laga lampau) untuk memprediksi terjadinya rubber game?
 
 ## Desain singkat
 | Bagian | Pilihan |
 |---|---|
-| Label | `y = 1` jika `jumlah_set = 3`, `y = 0` jika 2. Laga retired/walkover dibuang |
+| Data | `data/badminton-match.csv`: 21.239 baris 2015–2025, setelah pembersihan (self-loop, duplikat) 21.086 laga dari 315 turnamen. `fix_time` menjaga urutan antarbabak untuk laga yang hanya bertanggal |
+| Label | `y = 1` jika `jumlah_set = 3`, `y = 0` jika 2 |
 | Ontologi | 5 tipe simpul (Player, Match, Tournament, Tier, Country), 5 relasi (PLAYED, PART_OF, HAS_TIER, HOSTED_IN, REPRESENTS), dan reverse masing-masing, jadi 10 tipe edge |
 | Label sebagai fitur | Hasil laga (`is_rubber`, durasi, menang) menjadi fitur input **ber-mask** (*masked label prediction*, Shi dkk. 2021). Hasil laga hanya terlihat jika laga itu milik split yang diizinkan dan terjadi **sebelum** laga yang diprediksi. Simpul yang diprediksi selalu di-mask |
 | Split | **Kronologis 70:15:15** per turnamen |
@@ -21,19 +21,21 @@ Motivasi *sport science*: laga tiga gim berarti durasi dan beban fisik lebih bes
 | Setting | **Induktif temporal:** graf dibangun per fase, sehingga simpul val/test tidak ada saat latih. Tetangga diambil dengan `NeighborLoader` temporal, ketat `< t` |
 | Model | Linear/Embedding per tipe → K × `HeteroConv(TransformerConv)` + LayerNorm/ReLU/Dropout → readout simetris `[h_M, z_u+z_v, abs(z_u−z_v), z_u⊙z_v]` → sigmoid → temperature scaling → ambang F1 |
 | Tuning | 16 run: K {2, 3} × d {32, 64} × lr {1e-3, 5e-3} × dropout {0,1; 0,3}; dipilih berdasarkan ROC-AUC val |
-| Pembanding | B0 prevalensi, B1 logistik \|ΔElo\|, B2 tabular (logistik, GBDT), A1 GNN tanpa message passing |
+| Pembanding | B0 prior train, A1 GNN tanpa message passing (ablasi). Uji utama ΔAUC A3 − A1 dengan bootstrap berpasangan |
 | Metrik | ROC-AUC (utama), Brier + reliability diagram, F1, CI bootstrap 95% |
 
 ## Struktur
 ```
-data/raw/                    CSV input (sample sekarang; data final 2015–2025 menyusul)
+data/badminton-match.csv     dataset final
 src/badminton_rubber_game_node_prediction/
-  data.py        pembersihan, label, normalisasi nama, babak → tahap, split kronologis
-  features.py    fitur pra-laga as-of (Elo, H2H, istirahat) + blok hasil ber-mask
-  graph.py       HeteroData per fase, loader temporal, ekspor Neo4j (opsional)
+  data.py        pembersihan, babak → tahap, fix_time, split kronologis
+  features.py    fitur pra-laga as-of (Elo, H2H, istirahat, tren 10 laga) + blok hasil ber-mask
+  graph.py       HeteroData per fase (sumber CSV atau Neo4j), loader temporal
+  neo4j_io.py    impor KG ke Neo4j dan baca balik satu fase
   model.py       GNN A3 dan ablasi A1
-  train.py       pelatihan, tuning, temperature scaling, ambang F1
-  evaluate.py    baseline, metrik, bootstrap CI
+  train.py       pelatihan, tuning 16 run, temperature scaling, ambang F1
+  evaluate.py    B0, metrik, bootstrap CI, ΔAUC berpasangan
+notebook/        knowledge_graph.ipynb (Neo4j + ENA, Jupyter)
 notebooks/       01_dataset · 02_knowledge_graph · 03_training · 04_evaluation (marimo)
 tests/           uji kebocoran dan desain
 figures/         visualisasi yang dihasilkan notebook
@@ -50,19 +52,23 @@ uv run marimo edit notebooks/01_dataset.py      # lalu 02, 03, 04 berurutan
 
 Untuk mengekspor notebook tanpa membuka editor: `uv run marimo export html notebooks/03_training.py -o 03.html`.
 
-Ekspor Neo4j bersifat opsional. Set env `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, lalu tekan tombol ekspor di notebook 02.
+Tuning penuh bisa dijalankan tanpa notebook: `uv run python -m badminton_rubber_game_node_prediction.train`. Hasil tersimpan di `runs/` dan dibaca notebook 03 dan 04.
 
-**Mode demo:** jika CSV di `data/raw/` berisi kurang dari 3 turnamen (seperti sample sekarang), notebook 01 memakai data sintetis dengan skema yang sama. Ini supaya seluruh alur bisa dijalankan. Angka dari mode demo **bukan** hasil penelitian.
+**Dua sumber graf** (notebook 02): `heterodata` (utama) menghitung fitur dari CSV langsung di Python; `neo4j` mengimpor setiap fase ke Neo4j (database dikosongkan dulu) lalu membacanya kembali. Kredensial dari env atau `.env`: `NEO4J_URI`, `NEO4J_USER`, `NEO4J_PASSWORD`, `NEO4J_DATABASE`.
 
 ## Uji kebocoran (`tests/test_leakage.py`)
 - Graf train hanya berisi laga train; graf val berisi train + val.
 - Hasil laga val/test tidak terlihat di fase yang melarangnya.
 - Setiap tetangga yang disampel lebih awal daripada laga yang diprediksi, dan blok hasil laga yang diprediksi di-mask.
 - **Bukti induktif:** logit laga train identik, baik dihitung dari `G_train` maupun dari graf penuh.
+- Fitur pra-laga laga val tidak berubah saat semua hasil val/test dibalik (Elo, rate, tren 10 laga, H2H hanya memakai hasil yang terlihat).
 - Readout simetris: `p(u, v) = p(v, u)`.
+- Sumber Neo4j identik dengan HeteroData (hanya jalan dengan `NEO4J_TEST=1`, karena database dikosongkan).
 
 ## Keterbatasan
-- Kolom `score` di data sample hanya memuat poin player1, sehingga fitur berbasis skor belum dipakai.
+- Pembanding non-neural hanya B0, sehingga klaim "struktur graf membantu" relatif terhadap A1.
+- "Lawan bersama" tidak dikenali eksplisit: sampler disjoint menyalin simpul lawan per jalur.
+- Kolom `score` belum dipakai.
 - Hasil laga di dalam split yang sedang dinilai tetap di-mask, sehingga riwayat makin basi menjelang akhir periode.
 - Hanya satu split kronologis, dan belum ada analisis pergeseran pola antar-tahun.
 - Hanya nomor tunggal. Ganda menjadi pekerjaan lanjutan.
